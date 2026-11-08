@@ -130,13 +130,14 @@ const host = process.env.HOST || (DEV ? "127.0.0.1" : "0.0.0.0");
 const editor = DEV ? await loadEditor() : null;
 
 async function loadEditor() {
-  const [{ bake }, { postFrom }, { createSources }, { lintArticle }, { postPage }, render] =
+  const [{ bake }, { postFrom }, { createSources }, { lintArticle }, { postPage }, { chartDocuments }, render] =
     await Promise.all([
       import("./bake.mjs"),
       import("./post.mjs"),
       import("./sources.mjs"),
       import("./lint.mjs"),
       import("./pages.mjs"),
+      import("./chart-documents.mjs"),
       import("../render/index.mjs"),
     ]);
   return {
@@ -148,6 +149,7 @@ async function loadEditor() {
     frontmatter: render.frontmatter,
     renderDocument: render.renderDocument,
     slugify: render.slugify,
+    chartDocuments: chartDocuments(process.cwd()),
     // 원고를 둘 자리. 빌드가 읽는 자리와 같아야 저장한 글이 미리보기에 선다.
     draftDir: resolve(process.cwd(), process.env.DRAFT_DIR || "draft"),
     postsDir: resolve(process.cwd(), process.env.POSTS_DIR || "posts"),
@@ -483,10 +485,20 @@ const server = createServer(async (request, response) => {
       }
       return;
     }
+    if (url.pathname === "/api/chart-document" && request.method === "GET") {
+      try {
+        sendJson(response, 200, { ok: true,
+          ...(await editor.chartDocuments.load(url.searchParams.get("name"))) });
+      } catch (error) {
+        sendJson(response, Number(error?.status) || 500,
+          { ok: false, message: error?.message || "실패" });
+      }
+      return;
+    }
     if (
       request.method === "POST" &&
       (url.pathname === "/api/render" || url.pathname === "/api/draft" ||
-        url.pathname === "/api/refs")
+        url.pathname === "/api/refs" || url.pathname === "/api/chart-document")
     ) {
       try {
         const sent = await readJson(request);
@@ -501,6 +513,9 @@ const server = createServer(async (request, response) => {
           }
         } else if (url.pathname === "/api/draft") {
           sendJson(response, 200, { ok: true, ...(await saveDraft(sent)) });
+        } else if (url.pathname === "/api/chart-document") {
+          sendJson(response, 200, { ok: true,
+            ...(await editor.chartDocuments.save(sent)) });
         } else {
           sendJson(response, 200, { ok: true, ...(await saveRefs(sent)) });
         }

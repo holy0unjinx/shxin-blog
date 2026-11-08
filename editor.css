@@ -7,13 +7,21 @@
 /* 이 페이지만 종이 폭을 벗어난다. 720px 안에 두 칸을 세우면 어느 쪽도
    글이 아니다. main 자신을 겨누므로 미리보기 안의 .paper는 그대로 720px에
    남는다 — 조판을 보는 것이 목적이니 폭이 실제 글과 같아야 한다. */
-main.paper:has(.write) {
+main.paper:has(.write),
+main.paper:has(.chart-edit) {
   width: 100%;
   max-width: none;
   margin: 0;
   padding: 0 var(--space-4);
 }
-main.paper:has(.write) footer {
+main.paper:has(.chart-document-edit) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--space-4);
+}
+main.paper:has(.write) footer,
+main.paper:has(.chart-edit) footer {
   margin-top: var(--space-4);
 }
 
@@ -355,5 +363,412 @@ main.paper:has(.write) footer {
     border-top: 1px solid var(--line);
     height: 65dvh;
     min-height: 360px;
+  }
+}
+
+/* ── 그래프 편집기 ──────────────────────────────────────────
+   글 편집기와 같은 세 칸이다. 왼쪽이 손잡이, 가운데가 글, 오른쪽이 그림.
+   손잡이는 펜스 첫 줄의 {…}만 고쳐 쓰고 격자는 손으로 적는다. */
+.chart-edit {
+  display: grid;
+  gap: 0;
+  grid-template-areas: "rail source preview" "status status status";
+  grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  /* .write와 같은 셈이다 — 머리글과 바닥글이 가져가는 높이를 뺀 나머지. */
+  height: calc(100dvh - 190px);
+  margin-top: var(--space-4);
+  min-height: 480px;
+}
+.chart-rail {
+  border-right: 1px solid var(--line);
+  grid-area: rail;
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+.chart-rail-head {
+  margin: 0 0 var(--space-3);
+}
+.chart-rail-head a,
+.chart-reading {
+  font:
+    11px Arial,
+    sans-serif;
+}
+.chart-reading {
+  color: var(--muted);
+  line-height: 1.6;
+  margin: var(--space-2) 0 var(--space-3);
+}
+.chart-group {
+  border-top: 1px solid var(--line);
+  padding: var(--space-2) 0;
+}
+.chart-group > summary {
+  cursor: pointer;
+  font:
+    700 11px Arial,
+    sans-serif;
+  letter-spacing: 0.06em;
+  list-style: none;
+  text-transform: uppercase;
+}
+.chart-group > summary::-webkit-details-marker {
+  display: none;
+}
+.chart-group > summary::before {
+  content: "+ ";
+}
+.chart-group[open] > summary::before {
+  content: "− ";
+}
+.chart-fields {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+.chart-field {
+  align-items: center;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: 5.6em minmax(0, 1fr);
+}
+.chart-field-name {
+  color: var(--muted);
+  font:
+    11px var(--mono);
+  overflow-wrap: anywhere;
+}
+.chart-field input[type="text"],
+.chart-field select {
+  background: var(--bg-mark);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font:
+    12px var(--mono);
+  min-width: 0;
+  padding: 3px 5px;
+}
+.chart-field-flag {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.chart-field-flag input {
+  accent-color: var(--ink);
+}
+.chart-field-note {
+  color: var(--muted);
+  font:
+    11px/1.6 Arial,
+    sans-serif;
+  margin: 0;
+}
+.chart-field-note code {
+  font-family: var(--mono);
+}
+.chart-type {
+  padding-top: var(--space-2);
+}
+
+.chart-source {
+  display: flex;
+  flex-direction: column;
+  grid-area: source;
+  min-width: 0;
+  padding: var(--space-3);
+}
+.chart-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.chart-cap {
+  display: flex;
+  flex: 1 1 14em;
+  gap: var(--space-2);
+  align-items: center;
+  font:
+    11px Arial,
+    sans-serif;
+  color: var(--muted);
+}
+.chart-cap input {
+  background: var(--bg-mark);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  flex: 1;
+  font:
+    12px var(--mono);
+  min-width: 0;
+  padding: 3px 5px;
+}
+.chart-bar button {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+  font:
+    11px Arial,
+    sans-serif;
+  padding: 3px 7px;
+}
+.chart-bar button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.chart-grid-label {
+  color: var(--muted);
+  font:
+    11px Arial,
+    sans-serif;
+  margin-bottom: var(--space-1);
+}
+.chart-grid {
+  flex: 1 1 60%;
+  margin-bottom: var(--space-3);
+}
+.chart-grid-tools {
+  margin-bottom: var(--space-2);
+}
+.chart-table-editor {
+  flex: 1 1 60%;
+  min-height: 180px;
+  overflow: auto;
+  margin-bottom: var(--space-3);
+}
+.chart-table-editor[hidden],
+.chart-grid[hidden],
+.chart-grid-tools button[hidden] {
+  display: none;
+}
+.chart-table-scroll {
+  overflow: auto;
+  max-height: 100%;
+}
+.chart-cell-table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.chart-cell-table th,
+.chart-cell-table td {
+  border: 1px solid var(--line);
+  padding: 2px;
+}
+.chart-cell-table th {
+  white-space: nowrap;
+}
+.chart-cell-table input {
+  background: var(--paper);
+  border: 0;
+  color: var(--ink);
+  font: 12px var(--mono);
+  min-width: 7em;
+  padding: 4px;
+  width: 100%;
+}
+.chart-cell-table button {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.chart-table-editor > label {
+  display: block;
+  margin-top: var(--space-2);
+}
+.chart-table-editor > label input {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  display: block;
+  font: 12px var(--mono);
+  width: 100%;
+}
+.chart-fence {
+  flex: 1 1 40%;
+  opacity: 0.85;
+}
+
+.chart-preview {
+  border-left: 1px solid var(--line);
+  grid-area: preview;
+  min-width: 0;
+  overflow: hidden;
+}
+.chart-preview-scroll {
+  height: 100%;
+  overflow: auto;
+}
+.chart-frame {
+  border: 0;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.chart-status {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font:
+    11px Arial,
+    sans-serif;
+  grid-area: status;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+@media (max-width: 1100px) {
+  .chart-edit {
+    grid-template-areas: "rail source" "preview preview" "status status";
+    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 60dvh auto;
+    height: auto;
+  }
+  .chart-preview {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* 복합 그림은 자료표·구성 요소·미리보기를 함께 보여 준다. */
+.chart-document-edit {
+  display: grid;
+  grid-template-areas: "rail source preview" "status status status";
+  grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(100dvh - 190px);
+  min-height: 500px;
+  margin-top: var(--space-4);
+}
+.chart-doc-rail {
+  grid-area: rail;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  padding: var(--space-3);
+}
+.chart-doc-rail > p {
+  margin: 0 0 var(--space-3);
+  font: 11px Arial, sans-serif;
+}
+.chart-doc-rail label,
+.chart-doc-source > label {
+  display: grid;
+  gap: 4px;
+  margin: var(--space-2) 0;
+  color: var(--muted);
+  font: 11px Arial, sans-serif;
+}
+.chart-doc-rail input:not([type="checkbox"]),
+.chart-doc-rail select,
+.chart-doc-source input {
+  box-sizing: border-box;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 12px var(--mono);
+  min-width: 0;
+  padding: 5px;
+  width: 100%;
+}
+.chart-doc-rail select {
+  margin: var(--space-2) 0;
+}
+.chart-doc-actions,
+.chart-doc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+}
+.chart-doc-actions button,
+.chart-doc-tabs button,
+.chart-doc-rail details > button,
+.chart-doc-table-wrap button {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+  font: 11px Arial, sans-serif;
+  padding: 4px 7px;
+}
+.chart-doc-actions button:hover,
+.chart-doc-tabs button:hover,
+.chart-doc-rail details > button:hover {
+  background: var(--bg-mark);
+  border-color: var(--ink);
+}
+.chart-doc-source {
+  display: flex;
+  flex-direction: column;
+  grid-area: source;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.chart-doc-source [hidden] {
+  display: none;
+}
+.chart-doc-table-wrap {
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+}
+.chart-doc-table-wrap table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.chart-doc-table-wrap th,
+.chart-doc-table-wrap td {
+  border: 1px solid var(--line);
+  padding: 2px;
+}
+.chart-doc-table-wrap caption {
+  color: var(--muted);
+  font: 12px/1.5 Arial, sans-serif;
+  text-align: left;
+}
+.chart-doc-table-wrap input {
+  background: var(--paper);
+  border: 0;
+  color: var(--ink);
+  font: 12px var(--mono);
+  min-width: 6em;
+  padding: 4px;
+  width: 100%;
+}
+.chart-doc-source [data-doc-json] {
+  flex: 1;
+  min-height: 200px;
+  white-space: pre;
+}
+.chart-doc-source [data-doc-fence] {
+  height: 64px;
+  min-height: 64px;
+}
+.chart-document-edit > .chart-status {
+  grid-area: status;
+}
+@media (max-width: 1100px) {
+  .chart-document-edit {
+    grid-template-areas: "rail source" "preview preview" "status status";
+    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 60dvh auto;
+    height: auto;
+  }
+  .chart-document-edit > .chart-preview {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 650px) {
+  .chart-document-edit {
+    grid-template-areas: "rail" "source" "preview" "status";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(300px, auto) 60dvh auto;
+  }
+  .chart-doc-rail {
+    max-height: 50dvh;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 }

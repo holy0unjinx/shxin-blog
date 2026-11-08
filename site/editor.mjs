@@ -585,6 +585,7 @@ export function writePage() {
     `<div class="write-bar">` +
     `<label>draft/<input class="write-slug" type="text" spellcheck="false" placeholder="new-post">.md</label>` +
     `<a class="write-refs" href="/write/refs/">refs.bib 편집</a>` +
+    `<a class="write-refs" href="/write/chart/">그래프 편집</a>` +
     `<button type="button" class="write-load">불러오기</button>` +
     `<button type="button" class="write-save">저장</button>` +
     `<button type="button" class="write-new">새 글</button>` +

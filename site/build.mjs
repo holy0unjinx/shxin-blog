@@ -17,6 +17,8 @@ import { minifyCss, stripJsComments } from "./minify.mjs";
 import { bake } from "./bake.mjs";
 import { errorCount, lint, report } from "./lint.mjs";
 import { refsPage, writePage } from "./editor.mjs";
+import { chartPage } from "./chart-editor.mjs";
+import { chartDocumentPage } from "./chart-document-editor.mjs";
 import { postFrom } from "./post.mjs";
 import { createSources } from "./sources.mjs";
 import { ogCard, ogPath } from "./og.mjs";
@@ -728,8 +730,20 @@ const routes = new Set([
 // dev 전용 편집기. 나가는 빌드에는 페이지도, 그 스타일도, 그 코드도 없다.
 // sitemap·rss·posts.json 어디에도 넣지 않는다 — 읽을 글이 아니다.
 if (DEV) {
-  for (const asset of ["editor.css", "editor.js", "refs-editor.js", "old-hangul.mjs"]) {
-    const source = await readFile(join(root, asset === "old-hangul.mjs" ? "site" : "", asset), "utf8");
+  // [내보낼 이름, 원본이 있는 폴더]. attrs.mjs는 렌더러의 것을 그대로
+  // 내보낸다 — 그래프 편집기가 속성을 읽는 규칙은 빌드가 읽는 규칙과 같아야
+  // 하고, 브라우저용으로 한 벌 더 적으면 둘이 어긋난다.
+  for (const [asset, from] of [
+    ["editor.css", ""],
+    ["editor.js", ""],
+    ["refs-editor.js", ""],
+    ["chart-editor.js", ""],
+    ["chart-grid.mjs", ""],
+    ["chart-document-editor.js", ""],
+    ["old-hangul.mjs", "site"],
+    ["attrs.mjs", "render"],
+  ]) {
+    const source = await readFile(join(root, from, asset), "utf8");
     // 지문을 붙이지 않는다. dev 서버는 무엇이든 no-cache로 내보내므로
     // 이름이 바뀔 이유가 없고, 이름이 고정이라야 편집기 페이지가 그것을
     // 그냥 가리킬 수 있다.
@@ -754,6 +768,26 @@ if (DEV) {
       katexStyle,
       styles: ["/editor.css"],
       moduleScripts: ["/editor.js"],
+    },
+  }));
+  await write("/write/chart/", page({
+    path: "/write/chart/",
+    title: "그래프 편집",
+    description: "dev 전용 그래프 편집기",
+    content: chartPage(),
+    assets: {
+      styles: ["/editor.css"],
+      moduleScripts: ["/chart-editor.js"],
+    },
+  }));
+  await write("/write/chart/document/", page({
+    path: "/write/chart/document/",
+    title: "복합 그래프 편집",
+    description: "dev 전용 복합 그래프 편집기",
+    content: chartDocumentPage(),
+    assets: {
+      styles: ["/editor.css"],
+      moduleScripts: ["/chart-document-editor.js"],
     },
   }));
   await write("/write/refs/", page({

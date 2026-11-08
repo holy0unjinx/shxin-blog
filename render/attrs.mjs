@@ -19,6 +19,7 @@ const VERBATIM = new Set([
   "label",
   "fill-to",
   "src",
+  "spec",
   "file",
 ]);
 

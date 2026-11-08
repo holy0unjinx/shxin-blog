@@ -576,6 +576,53 @@ const server = createServer(handler);
 - **접근성**: `<svg role="img">`에 캡션에서 뽑은 `<title>`이 붙고, 방식 A·D는 같은 자료를 숨은 `<table>`로 한 번 더 냅니다.
 - **한 페이지 여러 개**: 빗금 패턴 id에 도표별 접두어가 붙으므로 한 글에 그래프가 몇 개든 서로 간섭하지 않습니다.
 
+### 복합 그래프 문서
+
+단일 그래프는 위의 파이프 격자를 계속 씁니다. 여러 패널·자료·층을 조합할 때는 개발 서버의 `/write/chart/document/`에서 JSON 그림 문서를 만들고 `data/charts/<이름>.json`에 저장합니다. 글에는 파일만 가리킵니다.
+
+````markdown
+```chart {spec=data/charts/ssi.json}
+```
+````
+
+문서의 `version`은 `1`입니다. `datasets`는 `rows` 객체 배열이나 `src` CSV/TSV 경로를 받아들이고, `layout.rows`는 세로 패널 목록, `layout.grid`는 2차원 패널 배치를 뜻합니다. `shareX`에 패널 이름을 모으면 가로축 범위를 공유합니다. 패널마다 `x`·`y`·`y2` 축 설정과 `layers`를 둡니다. 예를 들면:
+
+```json
+{
+  "version": 1,
+  "caption": "{#fig:ssi} 조사 결과",
+  "datasets": {
+    "survey": { "src": "data/ssi.csv" }
+  },
+  "layout": { "rows": ["trend", "opinion"], "shareX": ["trend", "opinion"] },
+  "panels": {
+    "trend": {
+      "title": "측정값",
+      "x": { "label": "연도" },
+      "y": { "label": "평균" },
+      "layers": [
+        { "type": "line", "dataset": "survey", "x": "year", "y": "estimate", "label": "평균" },
+        { "type": "errorbar", "dataset": "survey", "x": "year", "y": "estimate", "low": "low", "high": "high" },
+        { "type": "rule", "x": 2024, "label": "정책 발표" }
+      ]
+    },
+    "opinion": {
+      "x": {},
+      "y": { "label": "찬성률 (%)" },
+      "layers": [
+        { "type": "bar", "dataset": "survey", "x": "year", "y": "support" }
+      ]
+    }
+  }
+}
+```
+
+복합 그림의 층은 `line` `step` `area` `scatter` `bar` `errorbar` `band` `stem` `rule` `text`를 지원합니다. `band`는 `low`·`high` 열 사이를 채워 신뢰구간을 그립니다. 기존 단일 그래프의 14종 타입과는 별개입니다. 여러 층은 같은 패널의 축을 함께 쓰며, `axis: "right"`는 오른쪽 세로축에 붙입니다. `rule`과 `text`는 `coordinate: "panel"`을 주면 x·y에 0~1 범위의 패널 비율을 씁니다. 축은 `scale: "log"`, `limits: [최솟값, 최댓값]`을 지원합니다.
+
+`transforms`에는 `moving-average`(column, window), `cumulative`(column), `ratio`(numerator, denominator)를 넣을 수 있고 새 열 이름은 `as`로 정합니다. 자료 파일은 `data/` 아래의 CSV·TSV로 제한합니다. 문서와 자료는 빌드 시 읽혀 정적 SVG와 열어 볼 수 있는 자료표로 나갑니다. 개발 편집기에서는 원본 JSON도 직접 고칠 수 있으며, 저장한 문서가 다른 곳에서 바뀌었으면 덮어쓰지 않습니다.
+
+이 문법은 재현 가능한 **정적 2차원 그래프**에 한정됩니다. Matplotlib·Veusz의 임의 Python 함수, 3D, 등고선, 레이아웃 위젯 전체를 실행하거나 지원하는 기능은 아닙니다.
+
 ## 각주 · 툴팁 · 앵커 · 수식
 
 각주 라벨은 자유롭게 쓰면 됩니다. 본문에 처음 등장한 순서대로 1, 2, 3 번호가 자동으로 매겨지고, 위첨자 링크와 하단 참고문헌 목록이 서로 연결됩니다. 참고문헌 항목에 URL을 그대로 적으면 링크로 변환됩니다 (본문의 맨 URL도 동일).

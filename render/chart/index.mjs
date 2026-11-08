@@ -25,6 +25,8 @@ import {
 import { BUILDERS } from "./axes.mjs";
 import { hoverLayer } from "./hover.mjs";
 import { parseFence } from "./parse.mjs";
+import { readAttrs } from "../attrs.mjs";
+import { renderChartDocument } from "./document.mjs";
 import { lineHeight } from "./text.mjs";
 import { bar, barh, brokenBarh, hist } from "./plots/bar.mjs";
 import { box, ecdf, violin } from "./plots/stat.mjs";
@@ -111,6 +113,21 @@ function dataTable(rows) {
  * showing the author their own source.
  */
 export function renderChart(lang, code, inline, index = 0, options = {}) {
+  const brace = String(lang).match(/\{([^}]*)\}/);
+  const documentAttrs = brace ? readAttrs(brace[1]) : {};
+  if (documentAttrs.spec || "document" in documentAttrs) {
+    if (documentAttrs.spec && !/^data\/charts\/[a-z0-9-]+\.json$/.test(documentAttrs.spec))
+      throw new Error("그림 문서는 data/charts/의 JSON 파일만 읽는다");
+    const source = documentAttrs.spec ? options.resolve?.(documentAttrs.spec) : code;
+    if (typeof source !== "string") return null;
+    let document;
+    try {
+      document = JSON.parse(source);
+    } catch {
+      throw new Error("그림 문서 JSON을 읽지 못했다");
+    }
+    return renderChartDocument(document, inline, index, options);
+  }
   const spec = parseFence(lang, code, options);
   const kind = PLOTS[spec.type];
   if (!kind) return null;
