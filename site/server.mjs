@@ -130,7 +130,8 @@ const host = process.env.HOST || (DEV ? "127.0.0.1" : "0.0.0.0");
 const editor = DEV ? await loadEditor() : null;
 
 async function loadEditor() {
-  const [{ bake }, { postFrom }, { createSources }, { lintArticle }, { postPage }, { chartDocuments }, render] =
+  const [{ bake }, { postFrom }, { createSources }, { lintArticle }, { postPage },
+    { chartDocuments }, { autosaveStore, listManuscripts }, render] =
     await Promise.all([
       import("./bake.mjs"),
       import("./post.mjs"),
@@ -138,6 +139,7 @@ async function loadEditor() {
       import("./lint.mjs"),
       import("./pages.mjs"),
       import("./chart-documents.mjs"),
+      import("./autosaves.mjs"),
       import("../render/index.mjs"),
     ]);
   return {
@@ -150,6 +152,9 @@ async function loadEditor() {
     renderDocument: render.renderDocument,
     slugify: render.slugify,
     chartDocuments: chartDocuments(process.cwd()),
+    autosaves: autosaveStore(resolve(process.cwd(),
+      process.env.AUTOSAVE_DIR || ".draft-autosave")),
+    listManuscripts,
     // 원고를 둘 자리. 빌드가 읽는 자리와 같아야 저장한 글이 미리보기에 선다.
     draftDir: resolve(process.cwd(), process.env.DRAFT_DIR || "draft"),
     postsDir: resolve(process.cwd(), process.env.POSTS_DIR || "posts"),
@@ -312,12 +317,13 @@ function draftFile(dir, safe) {
 }
 
 /** 원고를 draft/에 쓴다. 이름은 우리가 정한 꼴로만 받는다. */
-async function saveDraft({ slug, source }) {
+async function saveDraft({ slug, source, autosaveId }) {
   const safe = draftName(slug);
   const file = draftFile(editor.draftDir, safe);
   if (typeof source !== "string")
     throw { status: 400, message: "원고가 글이 아니다" };
   await writeFile(file, source, "utf8");
+  if (autosaveId) await editor.autosaves.remove(autosaveId).catch(() => {});
   return { path: `${relative(process.cwd(), file).split(sep).join("/")}`, slug: safe };
 }
 
@@ -485,6 +491,29 @@ const server = createServer(async (request, response) => {
       }
       return;
     }
+    if (url.pathname === "/api/manuscripts" && request.method === "GET") {
+      try {
+        const [drafts, posts, autosaves] = await Promise.all([
+          editor.listManuscripts(editor.draftDir),
+          editor.listManuscripts(editor.postsDir),
+          editor.autosaves.list(),
+        ]);
+        sendJson(response, 200, { ok: true, drafts, posts, autosaves });
+      } catch (error) {
+        sendJson(response, 500, { ok: false, message: error?.message || "실패" });
+      }
+      return;
+    }
+    if (url.pathname === "/api/autosave" && request.method === "GET") {
+      try {
+        sendJson(response, 200, { ok: true,
+          ...(await editor.autosaves.load(url.searchParams.get("id"))) });
+      } catch (error) {
+        sendJson(response, Number(error?.status) || 500,
+          { ok: false, message: error?.message || "실패" });
+      }
+      return;
+    }
     if (url.pathname === "/api/chart-document" && request.method === "GET") {
       try {
         sendJson(response, 200, { ok: true,
@@ -498,7 +527,8 @@ const server = createServer(async (request, response) => {
     if (
       request.method === "POST" &&
       (url.pathname === "/api/render" || url.pathname === "/api/draft" ||
-        url.pathname === "/api/refs" || url.pathname === "/api/chart-document")
+        url.pathname === "/api/refs" || url.pathname === "/api/chart-document" ||
+        url.pathname === "/api/autosave")
     ) {
       try {
         const sent = await readJson(request);
@@ -513,6 +543,8 @@ const server = createServer(async (request, response) => {
           }
         } else if (url.pathname === "/api/draft") {
           sendJson(response, 200, { ok: true, ...(await saveDraft(sent)) });
+        } else if (url.pathname === "/api/autosave") {
+          sendJson(response, 200, { ok: true, ...(await editor.autosaves.save(sent)) });
         } else if (url.pathname === "/api/chart-document") {
           sendJson(response, 200, { ok: true,
             ...(await editor.chartDocuments.save(sent)) });

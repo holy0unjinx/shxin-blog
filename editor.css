@@ -136,14 +136,24 @@ main.paper:has(.chart-edit) footer {
   align-items: center;
   gap: 2px;
 }
-.write-slug {
+.write-slug,
+.write-drafts {
   border: 1px solid var(--line);
   background: var(--bg-mark);
   color: var(--ink);
   padding: 3px 6px;
-  width: 15ch;
   font: inherit;
+}
+.write-slug {
+  width: 15ch;
   font-family: var(--mono);
+}
+.write-drafts {
+  max-width: min(32ch, 65vw);
+}
+.write-autosave-status {
+  color: var(--muted);
+  font-size: 11px;
 }
 .write-bar button,
 .refs-edit-bar button {
@@ -189,7 +199,8 @@ main.paper:has(.chart-edit) footer {
   overflow-y: auto;
 }
 .write-text:focus-visible,
-.write-slug:focus-visible {
+.write-slug:focus-visible,
+.write-drafts:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

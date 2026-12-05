@@ -655,4 +655,7 @@
 
   tableOfContents();
   search();
+  if (document.querySelector("table[data-column-priority]"))
+    import("./table-priority.mjs").then(({ layoutPriorityTables }) =>
+      layoutPriorityTables(document));
 })();

@@ -279,9 +279,8 @@ function keywordLine(keywords = []) {
     .join(" · ")}</dd></dl>`;
 }
 
-// Headings arrive flat, each carrying its own level. Nesting them back up is
-// what lets the printed list number itself 1, 1.1, 1.2 through CSS counters
-// rather than through numbers baked into the markup.
+// Headings arrive flat, each carrying its own level. Nesting them back up lets
+// CSS number each depth (Ⅰ, 1, 가, ⑴, ①) without putting markers in links.
 function tocTree(headings) {
   const root = { children: [] };
   const stack = [{ level: -Infinity, node: root }];

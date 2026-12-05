@@ -53,6 +53,15 @@ outlines of 善隣商高 from the official Korean Black OTF of the same family.
 It does not depend on an installed font when displayed.
 
 --------------------------------------------------------------------------------
+Noto Serif CJK JP — fonts/noto-serif-jp-{symbols,core,rare}.woff2
+--------------------------------------------------------------------------------
+This subset supplies Japanese characters and numbered symbols when earlier
+serif fonts do not cover them. It comes from the official Japanese Regular OTF.
+
+  Source:  https://github.com/notofonts/noto-cjk/tree/main/Serif/OTF/Japanese
+  License: SIL Open Font License 1.1 — fonts/noto-serif-jp-OFL.txt
+
+--------------------------------------------------------------------------------
 Geist Mono — fonts/geist-mono.woff2
 --------------------------------------------------------------------------------
 Code is set in this. Copyright (c) 2023 Vercel, in collaboration with

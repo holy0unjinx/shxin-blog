@@ -250,8 +250,8 @@ test("a heading cannot steal an anchor the two lists need", () => {
     "## References\n\n## Notes\n\n[@tls13] x[^a]\n\n[^a]: n",
     { bib },
   );
-  assert.match(html, /<h3 id="references-2">References<\/h3>/);
-  assert.match(html, /<h3 id="notes-2">Notes<\/h3>/);
+  assert.match(html, /<h3 id="references-2" data-outline-depth="1">References<\/h3>/);
+  assert.match(html, /<h3 id="notes-2" data-outline-depth="1">Notes<\/h3>/);
 });
 
 test("a citation inside inline code is code", () => {

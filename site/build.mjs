@@ -211,6 +211,13 @@ if (existsSync(fontDir)) {
   }
 }
 
+// The article script imports this module only on pages with priority tables.
+// Fingerprint it first so the import inside app.js points at the same build.
+const tablePrioritySource = await readFile(join(root, "table-priority.mjs"), "utf8");
+const tablePriorityName = `table-priority.${fingerprint(tablePrioritySource)}.mjs`;
+await writeFile(join(output, tablePriorityName), tablePrioritySource);
+assets.set("/table-priority.mjs", `/${tablePriorityName}`);
+
 for (const asset of ["app.js", "style.css"]) {
   const original = await readFile(join(root, asset), "utf8");
   // 배포본에서만 깎는다. 주석은 원본에 그대로 남는다.
@@ -741,6 +748,7 @@ if (DEV) {
     ["chart-grid.mjs", ""],
     ["chart-document-editor.js", ""],
     ["old-hangul.mjs", "site"],
+    ["table-priority.mjs", ""],
     ["attrs.mjs", "render"],
   ]) {
     const source = await readFile(join(root, from, asset), "utf8");

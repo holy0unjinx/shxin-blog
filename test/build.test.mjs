@@ -283,7 +283,7 @@ test("a post without keywords gets neither the tag nor the line", () => {
 
 test("post pages keep heading anchors", () => {
   const html = read("private-ca/index.html");
-  assert.match(html, /<h2 id="https와-ca">HTTPS와 CA<\/h2>/, "heading anchor is missing");
+  assert.match(html, /<h2 id="https와-ca" data-outline-depth="1">HTTPS와 CA<\/h2>/, "heading anchor is missing");
 });
 
 test("the table of contents ships in the page as working links", () => {
@@ -462,7 +462,7 @@ test("분류 README는 글 목록보다 먼저, 파일 이름을 단 상자로 �
   assert.ok(box < html.indexOf('<section class="post-list">'), "README가 목록 뒤에 섰다");
   assert.match(html, /<span class="readme-path">infra \/ <strong>README<\/strong>\.md<\/span>/);
   // 원고의 #은 한 단계 내려 선다 — 페이지의 h1은 분류 이름이다.
-  assert.match(html, /<h2 id="[^"]*">인프라 노트<\/h2>/);
+  assert.match(html, /<h2 id="[^"]*" data-outline-depth="1">인프라 노트<\/h2>/);
   assert.match(html, /<strong>인증서<\/strong>/);
   // README가 없는 분류는 예전 그대로다.
   assert.doesNotMatch(read("category/none/index.html"), /class="readme"/);
@@ -570,7 +570,7 @@ test("대체 글꼴은 신명조의 줄 상자를 그대로 쓴다", () => {
   // 보인다. 두 대체 글꼴 모두 신명조의 값을 지고 나가야 한다.
   const css = readdirSync(dist).find((name) => /^style\./.test(name));
   const styles = readFileSync(join(dist, css), "utf8");
-  for (const family of ["옛한글 명조", "신명조 대체"]) {
+  for (const family of ["옛한글 명조", "신명조 대체", "Noto Serif JP Symbols", "Noto Serif JP Fallback"]) {
     const face = styles.match(
       new RegExp(`@font-face\\{[^}]*font-family:"${family}"[^}]*\\}`),
     )?.[0];
@@ -584,7 +584,10 @@ test("대체 글꼴은 신명조의 줄 상자를 그대로 쓴다", () => {
 test("대체 글꼴 파일이 진짜 woff2다", () => {
   // 선언은 format("woff2")인데 파일이 생 OpenType이면 브라우저가 그 얼굴을
   // 통째로 버리고, 글자는 읽는 사람의 시스템 글꼴로 떨어진다.
-  for (const stem of ["noto-serif-missing-hangul", "noto-serif-old-hangul", "sm-base"]) {
+  for (const stem of [
+    "noto-serif-missing-hangul", "noto-serif-old-hangul",
+    "noto-serif-jp-symbols", "noto-serif-jp-core", "noto-serif-jp-rare", "sm-base",
+  ]) {
     const name = readdirSync(join(dist, "fonts")).find((file) =>
       new RegExp(`^${stem}\\.[0-9a-f]{8}\\.woff2$`).test(file),
     );
@@ -626,7 +629,7 @@ test("본문 스택은 CMU Serif와 옛한글 글꼴을 앞세운다", () => {
   const css = readdirSync(dist).find((name) => /^style\./.test(name));
   const styles = readFileSync(join(dist, css), "utf8");
   // 영문 본문은 CMU Serif를 우선 사용한다.
-  assert.match(styles, /--serif:\s*"CMU Serif",\s*"옛한글 명조",\s*"Times New Roman"/);
+  assert.match(styles, /--serif:\s*"CMU Serif",\s*"옛한글 명조",\s*"Noto Serif JP Symbols",\s*"Times New Roman"/);
   assert.match(styles, /font-family:"옛한글 명조";src:url\("fonts\/noto-serif-old-hangul\.[0-9a-f]{8}\.woff2"\)/);
   assert.match(styles, /unicode-range:U\+1100-11FF,U\+A960-A97F,U\+D7B0-D7FF,U\+302E-302F/);
 });

@@ -574,6 +574,7 @@ export function renderDocument(source, options = {}) {
   };
   const text = (source) => inline(source, noteText, refs, context);
   const headings = [];
+  const headingLevels = [];
   const usedIds = new Map();
   // 두 목록이 "notes"와 "references" 앵커를 가진다. 같은 이름의 절이 글에
   // 있으면 그쪽이 꼬리표를 받는다.
@@ -805,8 +806,11 @@ export function renderDocument(source, options = {}) {
         const id = headingId(title);
         if (marked.kind === "sec")
           numbering.defineSection(marked.label, plainText(title), id);
+        while (headingLevels.length && headingLevels.at(-1) >= level)
+          headingLevels.pop();
+        headingLevels.push(level);
         headings.push({ level, id, text: plainText(title) });
-        html += `<h${level} id="${id}">${text(title)}</h${level}>`;
+        html += `<h${level} id="${id}" data-outline-depth="${headingLevels.length}">${text(title)}</h${level}>`;
       } else {
         html += `<h${level}>${text(title)}</h${level}>`;
       }

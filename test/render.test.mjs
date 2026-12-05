@@ -37,9 +37,9 @@ test("ordered and unordered lists do not merge", () => {
 });
 
 test("headings shift one level down and cap at h6", () => {
-  assert.equal(renderMarkdown("# One"), '<h2 id="one">One</h2>');
-  assert.equal(renderMarkdown("##### Five"), '<h6 id="five">Five</h6>');
-  assert.equal(renderMarkdown("###### Six"), '<h6 id="six">Six</h6>');
+  assert.equal(renderMarkdown("# One"), '<h2 id="one" data-outline-depth="1">One</h2>');
+  assert.equal(renderMarkdown("##### Five"), '<h6 id="five" data-outline-depth="1">Five</h6>');
+  assert.equal(renderMarkdown("###### Six"), '<h6 id="six" data-outline-depth="1">Six</h6>');
 });
 
 test("headings are collected with anchor ids", () => {
@@ -48,6 +48,14 @@ test("headings are collected with anchor ids", () => {
     { level: 3, id: "alpha-one", text: "Alpha one" },
     { level: 4, id: "beta", text: "Beta" },
   ]);
+});
+
+test("heading depth follows the contents tree even when levels are skipped", () => {
+  const { html } = renderDocument("## A\n\n#### B\n\n#### C\n\n## D\n\n### E");
+  assert.deepEqual(
+    [...html.matchAll(/data-outline-depth="(\d+)"/g)].map((match) => Number(match[1])),
+    [1, 2, 2, 1, 2],
+  );
 });
 
 test("repeated heading text gets unique ids", () => {
@@ -99,7 +107,7 @@ test("the reference section sits at the article's own top level", () => {
 
 test("a heading named Notes cannot steal the anchor the footnote list needs", () => {
   const html = renderDocument("## Notes\n\nx[^a]\n\n[^a]: n").html;
-  assert.match(html, /<h3 id="notes-2">Notes<\/h3>/);
+  assert.match(html, /<h3 id="notes-2" data-outline-depth="1">Notes<\/h3>/);
   assert.match(html, /<h3 id="notes" class="notes-title">/);
 });
 
@@ -200,7 +208,7 @@ test("a heading with a tooltip keeps only the label in its id and toc", () => {
   const { html, headings } = renderDocument("# [TLS 핸드셰이크](? 키 교환)");
   assert.equal(headings[0].text, "TLS 핸드셰이크");
   assert.equal(headings[0].id, "tls-핸드셰이크");
-  assert.match(html, /<h2 id="tls-핸드셰이크"><span class="tooltip"/);
+  assert.match(html, /<h2 id="tls-핸드셰이크" data-outline-depth="1"><span class="tooltip"/);
 });
 
 test("excerpt drops a tooltip reading and keeps its label", () => {
@@ -248,7 +256,7 @@ test("제목의 독음은 원문만 목차와 앵커에 남긴다", () => {
   const { html, headings } = renderDocument("# {訓民正音|훈민정음}");
   assert.equal(headings[0].text, "訓民正音");
   assert.equal(headings[0].id, "訓民正音");
-  assert.match(html, /<h2 id="訓民正音"><ruby>訓民正音<rt>훈민정음<\/rt><\/ruby><\/h2>/);
+  assert.match(html, /<h2 id="訓民正音" data-outline-depth="1"><ruby>訓民正音<rt>훈민정음<\/rt><\/ruby><\/h2>/);
 });
 
 test("한 줄 요약은 독음의 원문만 남긴다", () => {
@@ -483,6 +491,23 @@ test("column alignment comes from the separator row", () => {
   assert.match(html, /<td class="align-center border-top-thick[^"]*">b<\/td>/);
   assert.match(html, /<td class="align-right border-top-thick[^"]*">c<\/td>/);
   assert.match(html, /<td class="align-right border-thick">3<\/td>/);
+});
+
+test("unequal separator dash counts mark content-fit priority without changing alignment", () => {
+  const html = renderMarkdown(
+    "| 짧은 열 | 넓은 열 | 숫자 |\n| :--- | :------: {bg} | ---: |\n| A | {span=2} 긴 내용 ||",
+  );
+  assert.match(
+    html,
+    /<table class="table-priority" data-column-priority="3,6,3"><tbody>/,
+  );
+  assert.match(html, /<td data-table-column="1" class="align-center bg-mark border-top-thick border-two-lines">넓은 열<\/td>/);
+  assert.match(html, /<td colspan="2" data-table-column="1" class="align-center bg-mark border-thick">긴 내용<\/td>/);
+});
+
+test("equal separator dash counts keep content-based table widths", () => {
+  const html = renderMarkdown("| a | b |\n| :--- | ---: |\n| 1 | 2 |");
+  assert.doesNotMatch(html, /table-priority|data-table-column/);
 });
 
 test("outer pipes are optional", () => {
@@ -751,11 +776,10 @@ test("a reference carries its note as plain text for the hover reading", () => {
   assert.match(html, /<li id="fn-1" value="1"><a href="https:\/\/doi\.org\/10\.59327\/x"/);
 });
 
-test("a heading is nothing but its own text and id", () => {
-  // 절로 가는 링크는 제목 자체다. 조판에 기호를 더하지 않으므로 마크업은
-  // id 하나만 지고 있고, 누르는 일은 app.js가 맡는다.
+test("a heading carries its outline depth without changing its text", () => {
+  // 번호는 CSS의 ::before에만 나오므로 링크·검색에 쓰는 제목은 그대로다.
   const html = renderMarkdown("# 서론\n\n## 배경");
-  assert.equal(html, '<h2 id="서론">서론</h2><h3 id="배경">배경</h3>');
+  assert.equal(html, '<h2 id="서론" data-outline-depth="1">서론</h2><h3 id="배경" data-outline-depth="2">배경</h3>');
 });
 
 test("reading time counts prose and skips code, math and figures", () => {
@@ -1007,7 +1031,7 @@ test("a heading inside a box is not a contents entry", () => {
     ["지문 제목", "다음 절"],
   );
   assert.match(html, /<div class="callout callout-box"><h3>지문 제목<\/h3>/);
-  assert.match(html, /<h3 id="지문-제목">지문 제목<\/h3>/);
+  assert.match(html, /<h3 id="지문-제목" data-outline-depth="1">지문 제목<\/h3>/);
 });
 
 test("a box can hold a code fence without quoting every line", () => {

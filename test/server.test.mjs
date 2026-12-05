@@ -31,6 +31,7 @@ const devBase = `http://127.0.0.1:${devPort}`;
 const devDist = mkdtempSync(join(tmpdir(), "shxin-serve-dev-"));
 // 진짜 draft/를 건드리지 않는다 — 시험이 저장소에 파일을 쓰면 안 된다.
 const drafts = mkdtempSync(join(tmpdir(), "shxin-drafts-"));
+const autosaves = mkdtempSync(join(tmpdir(), "shxin-autosaves-"));
 const refsDir = mkdtempSync(join(tmpdir(), "shxin-refs-"));
 const refsFile = join(refsDir, "refs.bib");
 let devServer;
@@ -76,6 +77,7 @@ before(async () => {
       PORT: String(devPort),
       OUT_DIR: devDist,
       DRAFT_DIR: drafts,
+      AUTOSAVE_DIR: autosaves,
       REFS_FILE: refsFile,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -90,7 +92,7 @@ before(async () => {
 after(() => {
   server?.kill();
   devServer?.kill();
-  for (const dir of [dist, devDist, drafts, refsDir])
+  for (const dir of [dist, devDist, drafts, autosaves, refsDir])
     rmSync(dir, { recursive: true, force: true });
 });
 
@@ -403,12 +405,13 @@ test("운영 서버는 참고문헌 API를 열지 않는다", async () => {
 });
 
 test("나가는 서버에는 편집기 경로가 없다", async () => {
-  for (const path of ["/api/render", "/api/draft"]) {
+  for (const path of ["/api/render", "/api/draft", "/api/autosave"]) {
     const response = await post(path, { source: "x" }, base);
     assert.equal(response.status, 405);
     assert.equal(response.headers.get("allow"), "GET, HEAD");
   }
   assert.equal((await fetch(base + "/api/draft?slug=x")).status, 404);
+  assert.equal((await fetch(base + "/api/manuscripts")).status, 404);
 });
 
 test("원고가 실제 글과 같은 조판으로 돌아온다", async () => {
@@ -475,6 +478,34 @@ test("원고를 draft/에 쓴다", async () => {
   assert.equal(answer.slug, "saved-here");
   assert.match(answer.path, /\/saved-here\.md$/);
   assert.equal(readFileSync(join(drafts, "saved-here.md"), "utf8"), source);
+});
+
+test("편집 중 원고를 서버에 임시저장하고 목록에서 찾아 복원한다", async () => {
+  const id = "autosave-test-1234";
+  const source = "---\ntitle: 임시 원고\n---\n\n아직 초안은 아니다.\n";
+  const saved = await post("/api/autosave", { id, slug: "temporary-post", source });
+  assert.equal(saved.status, 200);
+  assert.equal(existsSync(join(drafts, "temporary-post.md")), false);
+  const loaded = await (await fetch(devBase + `/api/autosave?id=${id}`)).json();
+  assert.equal(loaded.source, source);
+  const list = await (await fetch(devBase + "/api/manuscripts")).json();
+  assert.ok(list.autosaves.some((item) => item.id === id && item.title === "임시 원고"));
+  assert.ok(list.drafts.some((item) => item.slug === "saved-here"));
+  assert.ok(list.posts.some((item) => item.slug === "the-first-thing"));
+  const manual = await post("/api/draft", {
+    slug: "temporary-post", source, autosaveId: id,
+  });
+  assert.equal(manual.status, 200);
+  assert.equal(readFileSync(join(drafts, "temporary-post.md"), "utf8"), source);
+  assert.equal((await fetch(devBase + `/api/autosave?id=${id}`)).status, 404);
+  rmSync(join(drafts, "temporary-post.md"));
+});
+
+test("임시저장 ID로 다른 경로를 읽거나 쓸 수 없다", async () => {
+  for (const id of ["../escape", "x", "a/b"]) {
+    assert.equal((await post("/api/autosave", { id, source: "x" })).status, 400);
+    assert.equal((await fetch(devBase + `/api/autosave?id=${encodeURIComponent(id)}`)).status, 400);
+  }
 });
 
 test("이름 없는 원고는 쓰지 않는다", async () => {

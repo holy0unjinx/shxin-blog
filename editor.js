@@ -6,6 +6,7 @@
 // 일어나므로, 미리보기와 나갈 글이 어긋날 방법이 없다.
 
 import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangul.mjs";
+import { layoutPriorityTables } from "./table-priority.mjs";
 
 (() => {
   const root = document.querySelector(".write");
@@ -20,14 +21,30 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
   const status = root.querySelector(".write-status");
   const save = root.querySelector(".write-save");
   const load = root.querySelector(".write-load");
+  const drafts = root.querySelector(".write-drafts");
+  const refresh = root.querySelector(".write-refresh");
+  const autosaveStatus = root.querySelector(".write-autosave-status");
   const fresh = root.querySelector(".write-new");
   const { starter, groups } = JSON.parse(
     root.querySelector(".write-snippets").textContent,
   );
 
   const STORE = "paper-blog-write";
+  const SESSION_ID = "paper-blog-write-autosave-id";
   const WIDTH_STORE = "paper-blog-preview-width";
   const CARET = "$0";
+  // randomUUID는 HTTPS가 아닌 개발 서버 주소에서 제공되지 않는 브라우저가 있다.
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    (byte) => byte.toString(16).padStart(2, "0")).join("");
+  let autosaveId;
+  try { autosaveId = sessionStorage.getItem(SESSION_ID) || newId(); }
+  catch { autosaveId = newId(); }
+  let pending = false;
+  function useId(id) {
+    autosaveId = id;
+    try { sessionStorage.setItem(SESSION_ID, id); } catch { /* storage unavailable */ }
+  }
+  useId(autosaveId);
 
   // 프레임의 viewport가 실제 선택 폭이다. 본문 CSS의 @media도 이 폭을
   // 따르므로 좁은 화면의 그림·수식·글자 크기를 별도로 흉내 낼 필요가 없다.
@@ -37,6 +54,7 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
     const target = doc?.querySelector(".write-paper");
     if (!target) return;
     target.innerHTML = previewHtml;
+    layoutPriorityTables(doc);
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
   }
   const boundFrames = new WeakSet();
@@ -97,8 +115,8 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
   function remember() {
     try {
       localStorage.setItem(
-        STORE,
-        JSON.stringify({ slug: slug.value, source: text.value }),
+        `${STORE}:${autosaveId}`,
+        JSON.stringify({ slug: slug.value, source: text.value, pending }),
       );
     } catch {
       /* storage unavailable */
@@ -107,7 +125,12 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
 
   function recall() {
     try {
-      return JSON.parse(localStorage.getItem(STORE) || "null");
+      const current = localStorage.getItem(`${STORE}:${autosaveId}`);
+      if (current) return JSON.parse(current);
+      // Earlier versions kept one browser-wide copy. Move it to this tab.
+      const legacy = localStorage.getItem(STORE);
+      if (legacy) localStorage.removeItem(STORE);
+      return JSON.parse(legacy || "null");
     } catch {
       return null;
     }
@@ -158,8 +181,7 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
     const caret = start + head.length + (at === -1 ? body.length : at);
     text.focus();
     text.setSelectionRange(caret, caret);
-    schedule();
-    remember();
+    changed();
   }
 
   for (const button of rail.querySelectorAll("button[data-at]"))
@@ -187,8 +209,7 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
         text.value = result.value;
         text.focus();
         text.setSelectionRange(result.caret, result.caret);
-        schedule();
-        remember();
+        changed();
       });
 
   // 늦게 온 응답이 최신 응답을 덮지 않게 한다. 빠르게 치면 요청 셋이 동시에
@@ -234,11 +255,102 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
     timer = setTimeout(draw, 250);
   }
 
-  text.addEventListener("input", () => {
-    schedule();
+  let autosaveTimer = 0;
+  let autosaveWork = null;
+  let editVersion = 0;
+
+  function queueAutosave(delay = 1500) {
+    clearTimeout(autosaveTimer);
+    autosaveStatus.textContent = "서버 임시저장 대기 중";
+    autosaveTimer = setTimeout(() => { void flushAutosave(); }, delay);
+  }
+
+  function changed() {
+    pending = true;
+    editVersion++;
     remember();
+    schedule();
+    queueAutosave();
+  }
+
+  async function flushAutosave() {
+    clearTimeout(autosaveTimer);
+    if (!pending) return true;
+    if (autosaveWork) {
+      await autosaveWork;
+      if (!pending) return true;
+      if (autosaveWork) return false;
+    }
+    autosaveWork = (async () => {
+      while (pending) {
+        const version = editVersion;
+        const id = autosaveId;
+        try {
+          autosaveStatus.textContent = "서버에 임시저장 중…";
+          const response = await fetch("/api/autosave", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, slug: slug.value, source: text.value }),
+          });
+          const answer = await response.json();
+          if (!answer.ok) throw new Error(answer.message || `HTTP ${response.status}`);
+          if (version === editVersion && id === autosaveId) {
+            pending = false;
+            remember();
+            autosaveStatus.textContent = "서버에 임시저장됨";
+            void refreshList();
+          }
+        } catch (error) {
+          queueAutosave(5000);
+          autosaveStatus.textContent = `임시저장 실패 — ${error.message} (재시도 예정)`;
+          return false;
+        }
+      }
+      return true;
+    })();
+    try { return await autosaveWork; }
+    finally { autosaveWork = null; }
+  }
+
+  async function refreshList() {
+    try {
+      const response = await fetch("/api/manuscripts");
+      const answer = await response.json();
+      if (!answer.ok) throw new Error(answer.message || `HTTP ${response.status}`);
+      const selected = drafts.value;
+      drafts.replaceChildren(new Option("원고를 선택하세요", ""));
+      for (const [label, prefix, entries] of [
+        ["임시저장", "auto", answer.autosaves],
+        ["초안", "draft", answer.drafts],
+        ["게시 글", "post", answer.posts.filter((post) =>
+          !answer.drafts.some((draft) => draft.slug === post.slug))],
+      ]) {
+        if (!entries.length) continue;
+        const group = document.createElement("optgroup");
+        group.label = label;
+        for (const entry of entries) {
+          const key = prefix === "auto" ? entry.id : entry.slug;
+          const option = new Option(`${entry.title} (${entry.slug || "이름 없음"})`, `${prefix}:${key}`);
+          group.append(option);
+        }
+        drafts.append(group);
+      }
+      drafts.value = selected;
+      if (drafts.selectedIndex < 0) drafts.value = "";
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  text.addEventListener("input", changed);
+  slug.addEventListener("input", changed);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && pending) void flushAutosave();
   });
-  slug.addEventListener("input", remember);
+  refresh.addEventListener("click", async () => {
+    if (!await refreshList()) say("원고 목록을 불러오지 못했다");
+  });
 
   // Tab이 다음 칸으로 가 버리면 코드 펜스 안을 들여쓸 수 없다. 이 칸
   // 안에서만 두 칸을 넣는다.
@@ -256,10 +368,15 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
       return;
     }
     try {
+      if (!await flushAutosave()) {
+        say("임시저장에 실패했다. 다시 시도한 뒤 저장한다");
+        return;
+      }
+      const savingVersion = editVersion;
       const response = await fetch("/api/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: name, source: text.value }),
+        body: JSON.stringify({ slug: name, source: text.value, autosaveId }),
       });
       const answer = await response.json();
       if (!answer.ok) {
@@ -267,7 +384,13 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
         return;
       }
       slug.value = answer.slug;
+      try { localStorage.removeItem(`${STORE}:${autosaveId}`); } catch { /* storage unavailable */ }
+      useId(newId());
+      pending = editVersion !== savingVersion;
       remember();
+      if (pending) queueAutosave();
+      else autosaveStatus.textContent = "초안으로 저장됨";
+      setTimeout(() => { void refreshList(); }, 1500);
       status.textContent = "";
       const line = document.createElement("span");
       line.textContent = `${answer.path} 저장됨 — 다시 굽고 나면 `;
@@ -281,33 +404,47 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
     }
   });
 
-  async function loadDraft(name) {
-    const wanted = (name ?? slug.value).trim();
-    if (!wanted) {
-      say("이름(slug)을 먼저 적는다");
-      slug.focus();
+  async function loadManuscript(selection) {
+    if (!selection) {
+      say("목록에서 원고를 선택한다");
+      drafts.focus();
       return false;
     }
     if (
       text.value.trim() &&
       text.value !== starter &&
-      !confirm("쓰던 원고를 버리고 불러온다")
+      !confirm("현재 원고를 임시저장하고 다른 원고를 불러온다")
     )
       return false;
+    if (!await flushAutosave()) {
+      say("현재 원고의 임시저장에 실패해 불러오기를 멈췄다");
+      return false;
+    }
     try {
+      const loadingVersion = editVersion;
+      const [kind, wanted] = selection.split(":", 2);
+      if (!["auto", "draft", "post"].includes(kind) || !wanted) throw new Error("원고 선택이 올바르지 않다");
       const response = await fetch(
-        `/api/draft?slug=${encodeURIComponent(wanted)}`,
+        kind === "auto" ? `/api/autosave?id=${encodeURIComponent(wanted)}` :
+          `/api/draft?slug=${encodeURIComponent(wanted)}`,
       );
       const answer = await response.json();
       if (!answer.ok) {
         say(`불러오기 실패 — ${answer.message}`);
         return false;
       }
+      if (editVersion !== loadingVersion) {
+        say("불러오는 동안 현재 원고가 바뀌어 불러오기를 멈췄다");
+        return false;
+      }
       text.value = answer.source;
       slug.value = answer.slug;
+      useId(kind === "auto" ? answer.id : newId());
+      pending = false;
       remember();
       schedule();
-      say(`${answer.path} 불러옴`);
+      autosaveStatus.textContent = kind === "auto" ? "서버 임시저장을 불러옴" : "원고를 불러옴";
+      say(kind === "auto" ? "임시저장을 불러옴" : `${answer.path} 불러옴`);
       return true;
     } catch (error) {
       say(`불러오기 실패 — ${error.message}`);
@@ -316,34 +453,52 @@ import { insertOldHangul, OLD_HANGUL_FINALS, OLD_HANGUL_KEYS } from "./old-hangu
   }
 
   load.addEventListener("click", () => {
-    loadDraft();
-  });
-  slug.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    loadDraft();
+    void loadManuscript(drafts.value);
   });
 
-  fresh.addEventListener("click", () => {
-    if (text.value.trim() && !confirm("쓰던 원고를 버리고 새로 시작한다")) return;
+  fresh.addEventListener("click", async () => {
+    if (text.value.trim() && !confirm("현재 원고를 임시저장하고 새로 시작한다")) return;
+    if (!await flushAutosave()) {
+      say("현재 원고의 임시저장에 실패해 새 원고를 열지 않았다");
+      return;
+    }
+    useId(newId());
     text.value = starter || "";
     slug.value = "";
+    drafts.value = "";
+    pending = false;
     text.focus();
     schedule();
     remember();
+    autosaveStatus.textContent = "새 원고";
   });
 
   const wanted = new URLSearchParams(location.search).get("slug");
   const saved = recall();
-  text.value = saved?.source || starter || "";
-  slug.value = saved?.slug || "";
+  text.value = saved?.source ?? starter ?? "";
+  slug.value = saved?.slug ?? "";
+  pending = Boolean(saved?.pending);
+  if (pending) queueAutosave();
+  void refreshList();
   if (wanted) {
     // 주소로 다른 원고를 열더라도 브라우저에 남은 미저장 글을 묻지 않고
     // 덮어쓰지는 않는다. 불러오기에 실패하면 그 글을 계속 보여 준다.
-    loadDraft(wanted).then((ok) => {
+    loadManuscript(`draft:${wanted}`).then((ok) => {
       if (!ok) draw();
     });
   } else {
     draw();
+    if (!saved) {
+      const restoringId = autosaveId;
+      fetch(`/api/autosave?id=${encodeURIComponent(autosaveId)}`)
+        .then((response) => response.json()).then((answer) => {
+          if (!answer.ok || pending || restoringId !== autosaveId || editVersion) return;
+          text.value = answer.source;
+          slug.value = answer.slug;
+          remember();
+          schedule();
+          autosaveStatus.textContent = "서버 임시저장을 복원함";
+        }).catch(() => {});
+    }
   }
 })();

@@ -271,6 +271,12 @@ export const GROUPS = [
           `| 구분 | 값 |\n| :--- | ---: |\n| 하나 | ${CARET} |\n| 둘 | 2 |`,
       },
       {
+        label: "가운데 열 너비 우선",
+        block: true,
+        snippet:
+          `| 항목 | 설명 | 값 |\n| :--- | :------ | ---: |\n| ${CARET} | 내용 | 1 |`,
+      },
+      {
         label: "캡션 · 이름표 · 출처",
         block: true,
         snippet:
@@ -583,12 +589,16 @@ export function writePage() {
     ).join("")}</div></details></details></aside>` +
     `<section class="write-source">` +
     `<div class="write-bar">` +
-    `<label>draft/<input class="write-slug" type="text" spellcheck="false" placeholder="new-post">.md</label>` +
+    `<label>원고 선택<select class="write-drafts" aria-label="임시저장·초안·게시 글 선택">` +
+    `<option value="">불러올 원고 선택</option></select></label>` +
+    `<button type="button" class="write-load">불러오기</button>` +
+    `<button type="button" class="write-refresh">목록 갱신</button>` +
+    `<label>저장 이름 draft/<input class="write-slug" type="text" spellcheck="false" placeholder="new-post">.md</label>` +
     `<a class="write-refs" href="/write/refs/">refs.bib 편집</a>` +
     `<a class="write-refs" href="/write/chart/">그래프 편집</a>` +
-    `<button type="button" class="write-load">불러오기</button>` +
     `<button type="button" class="write-save">저장</button>` +
     `<button type="button" class="write-new">새 글</button>` +
+    `<span class="write-autosave-status" role="status">변경 시 자동 임시저장</span>` +
     `</div>` +
     `<textarea class="write-text" spellcheck="false" aria-label="원고"></textarea>` +
     `</section>` +

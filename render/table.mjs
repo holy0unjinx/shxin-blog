@@ -130,6 +130,7 @@ function columnAttributes(line) {
     const right = dashes.endsWith(":");
     const align = left && right ? "center" : right ? "right" : left ? "left" : "";
     return {
+      weight: (dashes.match(/-/g) || []).length,
       align: pick(attrs, "align", ALIGN) || align,
       valign: pick(attrs, "valign", VALIGN),
       bg: flag(attrs, "bg"),
@@ -272,6 +273,11 @@ export function renderTable(lines, start, inline, captionAbove = "", options = {
   }
 
   const columns = Math.max(columnDefaults.length, ...rows.map(rowWidth));
+  // Dash counts are priorities, not width ratios. The browser measures each
+  // column's content and gives the longer-dash columns room to stay on one
+  // line first. Equal counts keep the ordinary automatic table layout.
+  const weights = Array.from({ length: columns }, (_, index) => columnDefaults[index]?.weight || 3);
+  const weighted = weights.some((weight) => weight !== weights[0]);
 
   const grid = rows.map(() => new Array(columns).fill(false));
   const rendered = rows.map(() => []);
@@ -332,6 +338,7 @@ export function renderTable(lines, start, inline, captionAbove = "", options = {
         cell.borderRight || row.borderRight || fallback.borderRight || "";
       rendered[r].push(
         `<td${span > 1 ? ` colspan="${span}"` : ""}${depth > 1 ? ` rowspan="${depth}"` : ""}` +
+          `${weighted ? ` data-table-column="${column}"` : ""}` +
           classAttribute([
             align && `align-${align}`,
             valign && `valign-${valign}`,
@@ -368,7 +375,7 @@ export function renderTable(lines, start, inline, captionAbove = "", options = {
 
   const html =
     `<div class="table-wrap"${numbered.id ? ` id="${esc(numbered.id)}"` : ""}>` +
-    `<table>${caption}<tbody>${rowHtml.join("")}</tbody></table>` +
+    `<table${weighted ? ` class="table-priority" data-column-priority="${weights.join(",")}"` : ""}>${caption}<tbody>${rowHtml.join("")}</tbody></table>` +
     `${captionBelow ? `<p class="table-note">${inline(captionBelow)}</p>` : ""}` +
     `</div>`;
 

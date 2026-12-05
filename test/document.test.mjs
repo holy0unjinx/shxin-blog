@@ -32,7 +32,7 @@ test("a reference inside inline code is code, not a reference", () => {
 
 test("a section label makes the heading callable by name", () => {
   const html = renderMarkdown("## CA 세우기 {#sec:setup}\n\n[@sec:setup]을 보라");
-  assert.match(html, /<h3 id="ca-세우기">CA 세우기<\/h3>/);
+  assert.match(html, /<h3 id="ca-세우기" data-outline-depth="1">CA 세우기<\/h3>/);
   assert.match(html, /<a class="xref" href="#ca-세우기">CA 세우기<\/a>을 보라/);
 });
 

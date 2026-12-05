@@ -235,6 +235,42 @@
     U+4E00-9FFF,
     U+F900-FAFF;
 }
+/* 신명조와 한국어 Noto에도 없는 일본어 글자·번호 기호를 보완한다.
+   기존 글꼴 뒤에 두어 이미 표시되던 한글·한자 모양은 바꾸지 않는다. */
+@font-face {
+  font-family: "Noto Serif JP Symbols";
+  src: url("fonts/noto-serif-jp-symbols.woff2") format("woff2");
+  font-display: swap;
+  font-weight: normal;
+  font-style: normal;
+  ascent-override: 86%;
+  descent-override: 14%;
+  line-gap-override: 0%;
+  unicode-range: U+2150-218F, U+2460-24FF;
+}
+@font-face {
+  font-family: "Noto Serif JP Fallback";
+  src: url("fonts/noto-serif-jp-core.woff2") format("woff2");
+  font-display: swap;
+  font-weight: normal;
+  font-style: normal;
+  ascent-override: 86%;
+  descent-override: 14%;
+  line-gap-override: 0%;
+  unicode-range: U+2E80-2FFF, U+3000-33FF, U+3400-4DBF,
+    U+4E00-9FFF, U+F900-FAFF, U+1F200-1F2FF;
+}
+@font-face {
+  font-family: "Noto Serif JP Fallback";
+  src: url("fonts/noto-serif-jp-rare.woff2") format("woff2");
+  font-display: swap;
+  font-weight: normal;
+  font-style: normal;
+  ascent-override: 86%;
+  descent-override: 14%;
+  line-gap-override: 0%;
+  unicode-range: U+20000-2FA1F;
+}
 /* 코드 글꼴. 로마자·숫자·부호는 Geist Mono가 지고, Geist Mono에 없는 한글은
    아래 Pretendard가 받는다. 두 @font-face의 unicode-range가 겹치지 않으므로
    코드에 한글이 한 자도 없는 글은 Pretendard를 아예 받지 않는다.
@@ -337,7 +373,7 @@
 :root {
   /* 영문은 CMU Serif, 한글은 신명조. 뒤쪽은 웹폰트 로드 실패 시 대체 글꼴이다. */
   --serif:
-    "CMU Serif", "옛한글 명조", "Times New Roman", Times, "신명조", "신명조 대체", "조선신명조", "바탕", "Batang",
+    "CMU Serif", "옛한글 명조", "Noto Serif JP Symbols", "Times New Roman", Times, "신명조", "신명조 대체", "Noto Serif JP Fallback", "조선신명조", "바탕", "Batang",
     serif;
   /* 코드 글꼴 한 벌. 한글은 위 unicode-range 때문에 Geist Mono를 지나쳐
      Pretendard로 떨어진다. 웹폰트가 못 뜬 경우를 대비해 뒤에 시스템
@@ -1076,6 +1112,13 @@ footer {
   border-collapse: collapse;
   font-size: 16px;
   min-width: 100%;
+}
+.prose table.table-priority.is-sized {
+  table-layout: fixed;
+  width: 100%;
+}
+.prose table.table-priority td {
+  overflow-wrap: anywhere;
 }
 /* 칸 테두리 기본값은 없음. 줄은 {border} {border-top}을 쓴 행에만 그린다. */
 .prose td {
@@ -1999,6 +2042,72 @@ footer {
 /* ─── 목차 ────────────────────────────────────────────────────────────────
    좁은 창에서는 초록 아래 놓인 차례 그대로다. 글 안에 실려 오므로
    자바스크립트가 없어도 링크 목록으로 동작한다. */
+@counter-style toc-hangul {
+  system: alphabetic;
+  symbols: "가" "나" "다" "라" "마" "바" "사" "아" "자" "차" "카" "타" "파" "하";
+}
+@counter-style toc-roman {
+  system: fixed;
+  symbols: "Ⅰ" "Ⅱ" "Ⅲ" "Ⅳ" "Ⅴ" "Ⅵ" "Ⅶ" "Ⅷ" "Ⅸ" "Ⅹ" "Ⅺ" "Ⅻ";
+  fallback: upper-roman;
+}
+@counter-style toc-parenthesized {
+  system: fixed;
+  symbols: "⑴" "⑵" "⑶" "⑷" "⑸" "⑹" "⑺" "⑻" "⑼" "⑽" "⑾" "⑿" "⒀" "⒁" "⒂" "⒃" "⒄" "⒅" "⒆" "⒇";
+  fallback: decimal;
+}
+@counter-style toc-circled {
+  system: fixed;
+  symbols: "①" "②" "③" "④" "⑤" "⑥" "⑦" "⑧" "⑨" "⑩" "⑪" "⑫" "⑬" "⑭" "⑮" "⑯" "⑰" "⑱" "⑲" "⑳";
+  fallback: decimal;
+}
+/* 본문 제목은 목차와 같은 상대 깊이로 번호를 센다. 글이 ##부터
+   시작해도 첫 제목이 목차의 첫 단계(Ⅰ.)와 일치한다. */
+.prose {
+  counter-reset: section-1;
+}
+.prose [data-outline-depth="1"] {
+  counter-increment: section-1;
+  counter-reset: section-2;
+}
+.prose [data-outline-depth="2"] {
+  counter-increment: section-2;
+  counter-reset: section-3;
+}
+.prose [data-outline-depth="3"] {
+  counter-increment: section-3;
+  counter-reset: section-4;
+}
+.prose [data-outline-depth="4"] {
+  counter-increment: section-4;
+  counter-reset: section-5;
+}
+.prose [data-outline-depth="5"] {
+  counter-increment: section-5;
+}
+.prose [data-outline-depth]::before {
+  color: var(--ink);
+  font-size: 1em;
+  line-height: 1;
+  margin-right: 0.4em;
+}
+.prose [data-outline-depth="1"]::before {
+  content: counter(section-1, toc-roman) ".";
+  font-size: 1.1em;
+}
+.prose [data-outline-depth="2"]::before {
+  content: counter(section-2) ".";
+  font-size: 1.2em;
+}
+.prose [data-outline-depth="3"]::before {
+  content: counter(section-3, toc-hangul) ".";
+}
+.prose [data-outline-depth="4"]::before {
+  content: counter(section-4, toc-parenthesized) ".";
+}
+.prose [data-outline-depth="5"]::before {
+  content: counter(section-5, toc-circled) ".";
+}
 .toc {
   border-top: 1px solid var(--line);
   margin: 0;
@@ -2064,8 +2173,21 @@ footer {
   text-decoration: none;
 }
 .toc a::before {
-  content: counters(toc, ".") ". ";
+  content: counter(toc, toc-roman) ".";
   color: var(--muted);
+  margin-right: 0.4em;
+}
+.toc-body > ol > li > ol > li > a::before {
+  content: counter(toc) ".";
+}
+.toc-body > ol > li > ol > li > ol > li > a::before {
+  content: counter(toc, toc-hangul) ".";
+}
+.toc-body > ol > li > ol > li > ol > li > ol > li > a::before {
+  content: counter(toc, toc-parenthesized) ".";
+}
+.toc-body > ol > li > ol > li > ol > li > ol > li > ol > li > a::before {
+  content: counter(toc, toc-circled) ".";
 }
 .toc a:hover {
   color: var(--ink);
@@ -2137,7 +2259,7 @@ footer {
     padding-left: 22px;
   }
   .toc ol ol {
-    padding: 0;
+    padding-left: var(--space-3);
   }
   .toc li {
     position: relative;
@@ -2593,6 +2715,13 @@ footer {
   .table-wrap {
     background: none;
     overflow: visible;
+  }
+  /* 화면에서 잰 픽셀 너비를 종이에 가져오면 인쇄 폭을 넘을 수 있다. */
+  .prose table.table-priority.is-sized {
+    table-layout: auto;
+  }
+  .prose table.table-priority col {
+    width: auto !important;
   }
   /* 자료표는 접혀 있어도 종이에는 펼쳐 나온다. */
   .chart-data-sheet > summary {

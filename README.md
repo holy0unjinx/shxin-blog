@@ -35,9 +35,7 @@ npm run lint      # 빌드하면서 콘텐츠를 점검하고, 오류가 있으�
 
 팔레트의 항목은 `SYNTAX.md`가 적어 둔 문법 전부를 덮습니다. 누르면 커서 자리에 예제 골격이 들어가고, 블록 문법은 앞뒤로 빈 줄을 알아서 확보합니다. `site/editor.mjs`가 그 목록이고, 시험이 조각 하나하나를 실제로 렌더해 보므로 문법이 바뀌었는데 팔레트가 그대로면 `npm test`가 깨집니다.
 
-이름(slug)을 적고 저장하면 `draft/<slug>.md`가 생기고, nodemon이 그것을 보고 다시 구워 `/<slug>/`에 실제 글로 섭니다. 저장 전 원고는 브라우저에 남으므로 새로고침해도 사라지지 않습니다.
-
-기존 원고는 파일 이름에서 `.md`를 뺀 slug를 적고 **불러오기**를 누르면 엽니다. `draft/`에서 먼저 찾고, 없으면 `posts/`에서 읽습니다. `posts/`의 글을 불러와 저장해도 원본은 바뀌지 않고 `draft/`에 저장됩니다. `/write/?slug=<slug>`로 바로 열 수도 있습니다.
+글을 수정하면 약 1.5초 뒤 개발 서버의 `.draft-autosave/`에 임시저장합니다. 이 폴더는 Git에서 제외되며 개발 서버의 재빌드를 일으키지 않습니다. 서버에 닿지 못할 때를 대비해 브라우저에도 남깁니다. **원고 선택**에서 임시저장·초안·게시 글을 골라 불러올 수 있습니다. **저장**을 누르면 입력한 이름으로 `draft/`에 기록되고, nodemon이 다시 구워 `/<slug>/`에 실제 글로 섭니다. 게시 글을 불러와 저장해도 `posts/` 원본은 바뀌지 않습니다. `/write/?slug=<slug>`로 바로 열 수도 있습니다.
 
 참고문헌 원본은 개발 서버의 `/write/refs/`에서 편집합니다. `/write/`의 **refs.bib 편집** 링크로도 갈 수 있습니다. 저장하면 루트의 `refs.bib`가 바뀌고 개발 서버가 다시 빌드합니다. 파일이 다른 곳에서 먼저 바뀌었다면 편집기가 덮어쓰지 않고 알려 줍니다.
 
@@ -248,7 +246,7 @@ node tools/theme.mjs --write  # style.css의 표시 사이를 갈아 끼운다
 
 ## 글꼴
 
-본문 로마자는 CMU Serif, 현대 한글은 신명조입니다. 신명조에서 윤곽선이 빈 현대 음절과 옛한글 조합 자모·방점은 Noto Serif CJK KR의 별도 웹폰트가 맡습니다. 모두 `dist/`에서 나가므로 어느 페이지도 남의 서버에 글꼴을 청하지 않습니다.
+본문 로마자는 CMU Serif, 현대 한글은 신명조입니다. 신명조에서 윤곽선이 빈 현대 음절과 옛한글 조합 자모·방점은 Noto Serif CJK KR의 별도 웹폰트가 맡습니다. 기존 본문 글꼴에 없는 일본어 글자와 번호 기호는 Noto Serif CJK JP가 보완합니다. 모두 `dist/`에서 나가므로 어느 페이지도 남의 서버에 글꼴을 청하지 않습니다.
 
 CMU Serif는 Computer Modern의 유니코드판이며 SIL Open Font License로 배포됩니다. 출처는 [CTAN](https://www.ctan.org/tex-archive/fonts/cm-unicode)이고 라이선스는 `fonts/cmu-OFL.txt`에 있습니다. `--serif`는 CMU Serif를 우선 사용하고 Times New Roman을 대체 글꼴로 둡니다. 네 벌(보통·굵게·기울임·굵은 기울임)이 각자 제 파일을 가지므로 브라우저가 굵기나 기울기를 흉내 낼 일이 없고, 굵은 글씨가 없는 글은 그 파일을 받지 않습니다. 라틴 확장은 `unicode-range`가 달라 그 글자가 실제로 나오는 글에서만 내려옵니다.
 
@@ -266,12 +264,15 @@ CMU Serif는 Computer Modern의 유니코드판이며 SIL Open Font License로 �
 | `fonts/sm-base.woff2` | 화살표, 윤곽선이 있는 한글 음절, 호환 자모, 가나, 중일한 부호, 전각·반각 | 약 258 KB |
 | `fonts/sm-han.woff2` | 한자, 한자 호환 | 1369 KB |
 | `fonts/noto-serif-missing-hangul.woff2` | 신명조에서 윤곽선이 빈 현대 한글 음절만 | 약 2 MB |
+| `fonts/noto-serif-jp-symbols.woff2` | 로마 숫자·괄호 숫자·원 숫자 대체 | 약 15 KB |
+| `fonts/noto-serif-jp-core.woff2` | 기존 글꼴에 없는 일본어 가나·한자·기호 대체 | 필요할 때만 내려받음 |
+| `fonts/noto-serif-jp-rare.woff2` | 드문 확장 한자 대체 | 필요할 때만 내려받음 |
 
-`index.html`이 미리 받는 것은 `sm-base`와 `cmu-regular` 둘뿐입니다 — 어느 글에나 나오는 몫입니다. 한자가 나오는 글에서만 `sm-han`이, 굵은 글씨가 있는 글에서만 `cmu-bold`가 내려옵니다. 글꼴에 아예 없는 문자(아랍 문자, 데바나가리 등)는 `--serif` 스택의 뒤쪽, 즉 시스템 글꼴이 맡습니다.
+`index.html`이 미리 받는 것은 `sm-base`와 `cmu-regular` 둘뿐입니다 — 어느 글에나 나오는 몫입니다. 한자가 나오는 글에서만 `sm-han`이, 굵은 글씨가 있는 글에서만 `cmu-bold`가 내려옵니다. Noto Serif JP도 앞선 글꼴에 없는 해당 범위의 문자에만 쓰입니다. 그 밖에 없는 문자(아랍 문자, 데바나가리 등)는 `--serif` 스택의 뒤쪽, 즉 시스템 글꼴이 맡습니다.
 
 쓰인 글자만 남기는 방식은 쓰지 않습니다. 그렇게 하면 새 글에 처음 나온 글자가 조용히 시스템 글꼴로 떨어집니다.
 
-글꼴을 바꿨을 때는 `tools/split-font.sh`, `tools/old-hangul-font.sh`(한글), `tools/serif-font.sh`(로마자) 순서로 돌려 다시 만듭니다. `old-hangul-font.sh`는 신명조의 빈 글리프를 찾아 제외하고 Noto 대체 서브셋을 만듭니다. `serif-font.sh`는 CMU Serif 원본 OTF가 없으면 CTAN에서 내려받습니다. 원본은 빌드에 필요하지 않아 Git에서 제외하고, 생성한 WOFF2와 라이선스를 보관합니다. `fonttools`가 필요하고(`pip install fonttools brotli`), 배포 이미지에는 파이썬이 없으므로 결과물을 저장소에 넣습니다. 범위를 고칠 때는 `style.css`의 `@font-face`와 스크립트 양쪽을 같이 고쳐야 합니다.
+글꼴을 바꿨을 때는 `tools/split-font.sh`, `tools/old-hangul-font.sh`(한글), `tools/jp-fallback-font.sh`(일본어·번호 기호), `tools/serif-font.sh`(로마자) 순서로 돌려 다시 만듭니다. `old-hangul-font.sh`는 신명조의 빈 글리프를 찾아 제외하고 Noto 대체 서브셋을 만듭니다. `serif-font.sh`는 CMU Serif 원본 OTF가 없으면 CTAN에서 내려받습니다. 원본은 빌드에 필요하지 않아 Git에서 제외하고, 생성한 WOFF2와 라이선스를 보관합니다. `fonttools`가 필요하고(`pip install fonttools brotli`), 배포 이미지에는 파이썬이 없으므로 결과물을 저장소에 넣습니다. 범위를 고칠 때는 `style.css`의 `@font-face`와 스크립트 양쪽을 같이 고쳐야 합니다.
 
 ## 배포본 최적화
 
@@ -431,6 +432,7 @@ fold: 2      # 2덩이까지 펼치고 나머지는 "더 보기"로 접는다
 
 - CMU Serif·Geist Mono·Pretendard는 SIL Open Font License 1.1이고, 라이선스 전문을 `fonts/`에 함께 둡니다.
 - 옛한글과 신명조의 빈 글리프를 보완하는 Noto Serif CJK KR 서브셋은 SIL Open Font License 1.1이며, 출처와 라이선스는 `NOTICE`와 `fonts/noto-serif-old-hangul-OFL.txt`에 있습니다. `tools/old-hangul-font.sh`로 다시 만들 수 있습니다.
+- 일본어 글자와 번호 기호를 보완하는 Noto Serif CJK JP 서브셋도 SIL Open Font License 1.1이며, 출처와 라이선스는 `NOTICE`와 `fonts/noto-serif-jp-OFL.txt`에 있습니다. `tools/jp-fallback-font.sh`로 다시 만들 수 있습니다.
 - **조선신명조(`sm-base.woff2`, `sm-han.woff2`)는 조선일보 전용서체 이용 조건을 따르며 OFL이 아닙니다.** 개인·기업에 무료로 제공되고 자유로운 배포를 허용하지만, 복사·배포의 대가 요구와 수정 후 판매를 금지하며 배포된 형태 그대로 사용하도록 명시합니다. 제공받은 라이선스 본문은 [fonts/chosun-LICENSE.txt](fonts/chosun-LICENSE.txt)에 보관합니다. 현재 파일은 `tools/split-font.sh`로 만든 WOFF2 서브셋이므로, 이 가공 형태의 허용 여부가 확인된 것으로 표기하지 않습니다.
 
 `posts/`와 `draft/`의 글은 저장소에 담지 않습니다(`.gitignore`). 코드만 공개하고 글은 각자의 기계에 둡니다.

@@ -14,3 +14,4 @@ tools/fonts/*.woff2
 # .gitkeep으로 남겨 두고, 글 파일만 각자의 기계에 둔다.
 posts/*.md
 draft/*.md
+.draft-autosave/
